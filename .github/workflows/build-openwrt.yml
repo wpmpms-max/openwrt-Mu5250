@@ -1,0 +1,36 @@
+name: Build OpenWrt for MU5250
+
+on:
+  workflow_dispatch: # 允许手动在 Actions 页面触发编译
+  push:
+    branches: [ main ] # 当 main 分支有推送时自动触发（可按需调整）
+  schedule:
+    - cron: '0 2 * * 0' # 可选：每周日 UTC 2点自动编译一次，保持固件更新
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04 # 推荐使用 22.04，与项目文档推荐的编译环境一致
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk \
+            gcc-multilib g++-multilib gettext git libncurses5-dev libssl-dev \
+            python3 python3-setuptools python3-pyelftools rsync swig unzip \
+            zlib1g-dev file wget curl xz-utils pkg-config
+
+      - name: Execute project build script
+        run: |
+          chmod +x scripts/build-from-source.sh
+          ./scripts/build-from-source.sh
+        # 注意：首次编译会拉取大量源码，耗时可能超过1小时，请在脚本中确认是否有可调整的优化选项
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-mu5250-firmware
+          path: dist/ # 项目构建产物默认输出到 dist/ 目录
+          retention-days: 2 # Artifacts 保留天数
